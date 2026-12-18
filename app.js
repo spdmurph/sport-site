@@ -150,7 +150,7 @@ function renderFab() {
 
   // ── Groq ─────────────────────────────────────────────────────────────────
   // Вставьте ваш ключ из console.groq.com → API Keys → Create API key
-  const GROQ_KEY = "process.env.GROQ_API_KEY";
+  const groqKey = process.env.GROQ_API_KEY;
 
   // История сообщений для передачи контекста между вопросами
   const chatHistory = [];
