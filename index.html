@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitnessUp — Профиль</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="dashboard">
+  <div id="topbar"></div>
+
+  <main class="page">
+    <div class="panel">
+      <h1 class="page-title">Профиль</h1>
+
+      <div class="profile-grid">
+        <div>
+          <div class="avatar-lg" id="avatar"></div>
+          <div class="profile-name">Денис Мануйлов <span class="muted">♂</span></div>
+        </div>
+
+        <div class="profile-fields">
+          <div class="field-inline">
+            <label>Год рождения</label>
+            <span class="pill-value">12.10.2003</span>
+          </div>
+
+          <div class="field-inline">
+            <label>Рост</label><span class="pill-value">168</span><span>см</span>
+            <label style="margin-left:24px;">Вес</label><span class="pill-value">73</span><span>кг</span>
+          </div>
+
+          <div>
+            <div class="field-inline"><label>ИМТ</label><span style="font-weight:800;font-size:20px;">25.1</span></div>
+            <div class="bmi-bar"></div>
+            <p class="muted" style="max-width:560px;">Индекс массы тела в норме. Норма для мужчин вашего роста — от 22 до 28. Имеет смысл сосредоточиться на повышении тонуса мышц и выносливости.</p>
+          </div>
+
+          <div class="field-inline">
+            <label>Текущая цель</label>
+            <select class="select"><option>Подтянуть форму мышц</option><option>Похудеть</option><option>Набрать массу</option></select>
+          </div>
+
+          <div class="field-inline">
+            <label>Тренер</label>
+            <select class="select"><option>Иванов</option><option>Петров</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-head" style="margin-top:0;">
+        <h2>Планы тренировок</h2>
+        <div class="dropdown" data-plan-dropdown>
+          <button class="btn btn--primary" data-plan-toggle>Составить план тренировок ▾</button>
+          <div class="dropdown__menu">
+            <button class="dropdown__item" data-plan-home>Домашние тренировки</button>
+            <button class="dropdown__item dropdown__item--disabled" disabled>Тренировки в спорт-зале</button>
+            <button class="dropdown__item dropdown__item--disabled" disabled>Тренировки для ГТО</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-link-row"><a href="plan.html">Домашние тренировки от 30.12.2026</a><b>Тренер Иванов</b></div>
+      <div class="plan-link-row"><a href="plan.html">Тренировки для спорт-зала от 30.12.2025</a><b>Тренер Петров</b></div>
+      <div class="plan-link-row"><a href="plan.html">Тренировки ГТО от 30.12.2025</a><b>Тренер Петров</b></div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>document.getElementById("avatar").innerHTML = FU_ICONS.user;</script>
+</body>
+</html>

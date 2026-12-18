@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitnessUp — План тренировок</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* статусы */
+    .status {
+      display: inline-flex; align-items: center;
+      font-size: 13px; font-weight: 600; padding: 5px 14px;
+      border-radius: 20px; white-space: nowrap;
+    }
+    .status--done    { background: #dcfce7; color: #15803d; }
+    .status--partial { background: #fef9c3; color: #a16207; }
+    .status--missed  { background: #fee2e2; color: #dc2626; }
+
+    @media (prefers-color-scheme: dark) {
+      .status--done    { background: #14532d; color: #86efac; }
+      .status--partial { background: #713f12; color: #fde68a; }
+      .status--missed  { background: #7f1d1d; color: #fca5a5; }
+    }
+
+    .plan-status-row { display: flex; justify-content: flex-end; padding-top: 4px; }
+    .plan-actions    { display: flex; gap: 12px; justify-content: flex-end; padding-top: 4px; }
+
+    /* день отдыха */
+    .rest-card {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 16px; padding: 36px 24px; text-align: center;
+    }
+    .rest-card svg { width: 96px; height: 96px; }
+    .rest-card .muted { font-size: 14px; }
+
+    /* ссылки-названия упражнений */
+    .dotted-row a {
+      color: var(--text, #18181f);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(124,58,237,.3);
+      transition: color .15s, border-color .15s;
+    }
+    .dotted-row a:hover {
+      color: var(--primary, #7c3aed);
+      border-bottom-color: var(--primary, #7c3aed);
+    }
+
+    /* ссылка «следующие 7 дней» */
+    .load-more {
+      text-align: center;
+      margin-top: 28px;
+    }
+    .load-more a {
+      color: var(--primary, #7c3aed);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .load-more a:hover { text-decoration: underline; }
+
+    /* «нет программы» */
+    .no-program { text-align: center; padding: 40px 0; }
+    .no-program p { color: var(--text-muted, #6b7280); margin-bottom: 16px; }
+  </style>
+</head>
+<body data-page="plan">
+  <div id="topbar"></div>
+
+  <main class="page">
+    <div class="panel">
+      <h1 class="page-title">План тренировок</h1>
+
+      <div class="center" style="margin-bottom: 24px;">
+        <div class="tabs">
+          <button class="tab is-active" data-tab="upcoming">Предстоящие тренировки</button>
+          <button class="tab" data-tab="past">Прошедшие тренировки</button>
+        </div>
+      </div>
+
+      <div id="planRoot"></div>
+    </div>
+  </main>
+
+  <!-- Модальное окно подтверждения тренировки -->
+  <div class="modal-overlay" id="confirmModal">
+    <div class="modal">
+      <button class="modal__close" id="confirmClose" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <h2>Подтверждение тренировки</h2>
+      <div class="modal__body" id="confirmRows"></div>
+      <div class="modal__footer">
+        <button class="btn btn--primary" id="saveResults">Сохранить результаты</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="exercises-data.js"></script>
+  <script src="illustrations.js"></script>
+  <script src="app.js"></script>
+  <script>
+  (function () {
+
+    /* ============================================================
+       Данные
+       ============================================================ */
+    const program = JSON.parse(sessionStorage.getItem('fu_program') || 'null');
+    const root    = document.getElementById('planRoot');
+
+    if (!program) {
+      root.innerHTML = `<div class="no-program">
+        <p>Программа тренировок ещё не создана.</p>
+        <a class="btn btn--primary" href="survey.html">Заполнить анкету</a>
+      </div>`;
+      return;
+    }
+
+    /* ============================================================
+       Статусы тренировок (сохраняются между переходами)
+       ============================================================ */
+    const STORAGE_KEY = 'fu_workout_statuses';
+    let statuses = {};
+    try { statuses = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}'); } catch(e) {}
+    function saveStatuses() { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(statuses)); }
+
+    const STATUS_META = {
+      done:    { label: 'Выполнено',          cls: 'status--done'    },
+      partial: { label: 'Выполнено частично', cls: 'status--partial' },
+      missed:  { label: 'Пропущено',          cls: 'status--missed'  },
+    };
+
+    /* ============================================================
+       Даты
+       ============================================================ */
+    const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня',
+                        'июля','августа','сентября','октября','ноября','декабря'];
+    const WD = ['ВС','ПН','ВТ','СР','ЧТ','ПТ','СБ'];
+
+    const today = new Date(); today.setHours(0,0,0,0);
+
+    function dateKey(d) {
+      return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    }
+    function addDays(d, n) { const r=new Date(d); r.setDate(r.getDate()+n); return r; }
+
+    function dayTitle(d) {
+      const off  = Math.round((d - today) / 86400000);
+      const date = `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}, ${WD[d.getDay()]}`;
+      if (off === 0) return `Сегодня, ${date}`;
+      if (off === 1) return `Завтра, ${date}`;
+      if (off ===-1) return `Вчера, ${date}`;
+      return date;
+    }
+
+    /* ============================================================
+       Расписание тренировок по неделям
+       ============================================================ */
+    const daysPerWeek = program.daysPerWeek || 3;
+    const totalDays   = program.days.length;
+
+    function trainingWeekdays(n) {
+      if (n >= 7) return [0,1,2,3,4,5,6];
+      const result = [];
+      for (let i = 0; i < n; i++) result.push(Math.round(i * 7 / n) % 7);
+      return result;
+    }
+    const TRAINING_WDS = trainingWeekdays(daysPerWeek); // 0=ПН
+
+    function localWD(d) { return (d.getDay()+6) % 7; }
+
+    function getTrainingIndex(date, weekOffset) {
+      const pos = TRAINING_WDS.indexOf(localWD(date));
+      if (pos === -1) return null;
+      return (weekOffset * daysPerWeek + pos) % totalDays;
+    }
+
+    /* ============================================================
+       SVG иконки
+       ============================================================ */
+    const CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 13 4 4L19 7"/></svg>`;
+    const CROSS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+
+    const REST_SVG = `<svg viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="80" cy="80" r="72" fill="#ede9fe"/>
+      <rect x="28" y="96" width="104" height="36" rx="18" fill="#c4b5fd"/>
+      <rect x="18" y="78" width="24" height="44" rx="12" fill="#a78bfa"/>
+      <rect x="118" y="78" width="24" height="44" rx="12" fill="#a78bfa"/>
+      <circle cx="108" cy="62" r="17" fill="#7c3aed"/>
+      <path d="M92 76 Q68 82 44 88" stroke="#7c3aed" stroke-width="8" stroke-linecap="round"/>
+      <path d="M92 82 Q100 104 100 116" stroke="#7c3aed" stroke-width="8" stroke-linecap="round"/>
+      <path d="M92 82 Q78 100 80 116" stroke="#7c3aed" stroke-width="8" stroke-linecap="round"/>
+      <text x="116" y="44" font-size="18" fill="#a78bfa" font-family="sans-serif" font-weight="800">z</text>
+      <text x="130" y="30" font-size="14" fill="#c4b5fd" font-family="sans-serif" font-weight="800">z</text>
+      <text x="142" y="20" font-size="10" fill="#ddd6fe" font-family="sans-serif" font-weight="800">z</text>
+    </svg>`;
+
+    /* ============================================================
+       Форматирование
+       ============================================================ */
+    const fmtVal = v => String(v).replace(/ × /g,' <span class="mult">×</span> ');
+
+    function dottedRows(rows) {
+      return rows.map(([k,v]) =>
+        `<div class="dotted-row"><span>${k}</span><span class="dots"></span><span class="val">${fmtVal(v)}</span></div>`
+      ).join('');
+    }
+
+    function exRows(exercises) {
+      return exercises.map(ex =>
+        `<div class="dotted-row">
+           <span><a href="exercise.html?id=${encodeURIComponent(ex.id)}">${ex.name}</a></span>
+           <span class="dots"></span>
+           <span class="val">${fmtVal(ex.sets + ' × ' + ex.reps + ' · отдых ' + ex.rest)}</span>
+         </div>`
+      ).join('');
+    }
+
+    const statusPill = key => {
+      const s = STATUS_META[key];
+      return `<div class="plan-status-row"><span class="status ${s.cls}">${s.label}</span></div>`;
+    };
+
+    /* ============================================================
+       Питание
+       ============================================================ */
+    function nutritionBlock() {
+      const n = program.nutrition;
+      const rows = [
+        ['Калории', `${n.calories} ккал`],
+        ['Белки',   `${n.protein} гр`],
+        ['Жиры',    `${n.fat} гр`],
+        ['Углеводы',`${n.carbs} гр`],
+        ['Вода',    `${n.waterLiters} л`],
+      ];
+      return `
+        <p class="day-label">План питания</p>
+        <div class="card" style="margin-bottom:0;">
+          <div class="dotted-list">${dottedRows(rows)}</div>
+        </div>`;
+    }
+
+    /* ============================================================
+       Один день
+       ============================================================ */
+    // nextFirstTraining: ключ первой предстоящей тренировки (для кнопок)
+    let firstUpcomingKey = null;
+
+    function dayBlock(date, weekOffset, tab) {
+      const key      = dateKey(date);
+      const isToday  = key === dateKey(today);
+      const isPast   = date < today;
+      const tIdx     = getTrainingIndex(date, weekOffset);
+      const isRest   = tIdx === null;
+      const status   = statuses[key] || null;
+
+      let card;
+
+      if (isRest) {
+        card = `<div class="card rest-card">${REST_SVG}<span class="muted">Нет тренировки</span></div>`;
+      } else {
+        const day = program.days[tIdx];
+
+        // кнопки показываем только для первой ближайшей тренировки (сегодня или следующей)
+        const isFirst = key === firstUpcomingKey;
+        let footer = '';
+
+        if (tab === 'upcoming') {
+          if (isFirst) {
+            footer = status
+              ? `<div id="footer_${key}">${statusPill(status)}</div>`
+              : `<div class="plan-actions" id="footer_${key}">
+                   <button class="round-btn round-btn--cancel"  title="Отменить"    onclick="markDay('${key}','missed')">${CROSS}</button>
+                   <button class="round-btn round-btn--confirm" title="Подтвердить" onclick="openConfirm('${key}',${tIdx})">${CHECK}</button>
+                 </div>`;
+          } else if (isPast && status) {
+            footer = statusPill(status);
+          } else if (isPast) {
+            footer = statusPill('missed');
+          }
+        } else {
+          // прошедшие
+          footer = statusPill(status || 'missed');
+        }
+
+        card = `<div class="card">
+          <div class="dotted-list">${exRows(day.exercises)}</div>
+          ${footer}
+        </div>`;
+      }
+
+      return `<p class="day-label">${dayTitle(date)}</p>${card}`;
+    }
+
+    /* ============================================================
+       Состояние
+       ============================================================ */
+    let currentTab = 'upcoming';
+    let loaded     = 0;   // сколько дней уже отрисовано
+    const CHUNK    = 7;
+    const daysEl   = document.getElementById('planRoot'); // перерисовывается в render()
+
+    // Точка старта для upcoming: сегодня.
+    // Точка старта для past: вчера (назад).
+    function startDate() {
+      return currentTab === 'upcoming' ? today : addDays(today, -1);
+    }
+
+    function offsetFor(i) {
+      return currentTab === 'upcoming' ? i : -(i+1);
+    }
+
+    // Вычислить weekOffset для даты относительно сегодняшней недели
+    function getWeekOffset(date) {
+      const msPerWeek = 7 * 86400000;
+      const monToday  = new Date(today);
+      monToday.setDate(today.getDate() - localWD(today));
+      const monDate   = new Date(date);
+      monDate.setDate(date.getDate() - localWD(date));
+      return Math.round((monDate - monToday) / msPerWeek);
+    }
+
+    /* ============================================================
+       Первая предстоящая тренировка
+       ============================================================ */
+    function findFirstUpcoming() {
+      for (let i = 0; i < 14; i++) {
+        const d   = addDays(today, i);
+        const wOff = getWeekOffset(d);
+        const tIdx = getTrainingIndex(d, wOff);
+        if (tIdx !== null) return dateKey(d);
+      }
+      return null;
+    }
+
+    /* ============================================================
+       Рендер порции дней
+       ============================================================ */
+    let daysContainer = null;   // <div id="days"> внутри planRoot
+
+    function appendDays(count) {
+      let html = '';
+      for (let i = 0; i < count; i++) {
+        const d    = addDays(startDate(), offsetFor(loaded + i));
+        const wOff = getWeekOffset(d);
+        html += dayBlock(d, wOff, currentTab);
+      }
+      daysContainer.insertAdjacentHTML('beforeend', html);
+      loaded += count;
+    }
+
+    /* ============================================================
+       Полный рендер (вкладка / первый раз)
+       ============================================================ */
+    function render() {
+      firstUpcomingKey = currentTab === 'upcoming' ? findFirstUpcoming() : null;
+      loaded = 0;
+
+      const n = program.nutrition;
+      const nutRows = [
+        ['Калории', `${n.calories} ккал`],
+        ['Белки',   `${n.protein} гр`],
+        ['Жиры',    `${n.fat} гр`],
+        ['Углеводы',`${n.carbs} гр`],
+        ['Вода',    `${n.waterLiters} л`],
+      ];
+
+      root.innerHTML = `
+        <p class="day-label">План питания</p>
+        <div class="card" style="margin-bottom:0;">
+          <div class="dotted-list">${dottedRows(nutRows)}</div>
+        </div>
+        <div id="days"></div>
+        <div class="load-more"><a href="#" id="loadMore">${currentTab === 'upcoming' ? 'следующие 7 дней' : 'предыдущие 7 дней'}</a></div>`;
+
+      daysContainer = document.getElementById('days');
+      appendDays(CHUNK);
+
+      document.getElementById('loadMore').addEventListener('click', e => {
+        e.preventDefault();
+        appendDays(CHUNK);
+      });
+    }
+
+    /* ============================================================
+       Вкладки
+       ============================================================ */
+    document.querySelectorAll('.tab').forEach(t =>
+      t.addEventListener('click', () => {
+        if (t.classList.contains('is-active')) return;
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('is-active'));
+        t.classList.add('is-active');
+        currentTab = t.dataset.tab;
+        render();
+      })
+    );
+
+    /* ============================================================
+       Модалка подтверждения (логика из оригинального plan.html)
+       ============================================================ */
+    const modal = document.getElementById('confirmModal');
+    let confirmKey = null;
+
+    function tokenizeValue(value) {
+      return value.split(/(\d+)/).map(part => {
+        if (part === '') return '';
+        if (/^\d+$/.test(part))
+          return `<input class="num-input" type="text" inputmode="numeric" value="${part}" data-orig="${part}">`;
+        return `<span class="confirm-word">${part.replace(/×/g,'<span class="mult">×</span>')}</span>`;
+      }).join('');
+    }
+
+    window.openConfirm = function(key, tIdx) {
+      confirmKey = key;
+      const day  = program.days[tIdx];
+      document.getElementById('confirmRows').innerHTML = day.exercises.map(ex =>
+        `<div class="confirm-row">
+           <span class="confirm-row__label"><span>${ex.name}</span><span class="dots"></span></span>
+           <span class="confirm-row__fields">${tokenizeValue(ex.sets + ' × ' + ex.reps)}</span>
+         </div>`
+      ).join('');
+      modal.classList.add('is-open');
+    };
+
+    function closeConfirm() { modal.classList.remove('is-open'); }
+
+    function saveResults() {
+      const inputs  = [...modal.querySelectorAll('.num-input')];
+      const changed = inputs.some(i => i.value.trim() !== i.dataset.orig);
+      markDay(confirmKey, changed ? 'partial' : 'done');
+      closeConfirm();
+    }
+
+    window.markDay = function(key, status) {
+      statuses[key] = status;
+      saveStatuses();
+      const f = document.getElementById('footer_' + key);
+      if (f) f.outerHTML = `<div id="footer_${key}">${statusPill(status)}</div>`;
+    };
+
+    // валидация ввода в модалке
+    document.getElementById('confirmRows').addEventListener('input', e => {
+      if (!e.target.classList.contains('num-input')) return;
+      e.target.value = e.target.value.replace(/\D/g, '');
+      e.target.classList.toggle('is-changed', e.target.value.trim() !== e.target.dataset.orig);
+    });
+
+    document.getElementById('saveResults').addEventListener('click', saveResults);
+    document.getElementById('confirmClose').addEventListener('click', closeConfirm);
+    modal.addEventListener('click', e => { if (e.target === modal) closeConfirm(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeConfirm(); });
+
+    // Делаем markToday совместимым с оригинальным plan.html (на случай вызова из inline onclick)
+    window.markToday = status => markDay(firstUpcomingKey, status);
+
+    /* ============================================================
+       Запуск
+       ============================================================ */
+    render();
+
+  })();
+  </script>
+</body>
+</html>

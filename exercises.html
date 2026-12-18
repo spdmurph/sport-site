@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitnessUp — Справочник упражнений</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="exercises">
+  <div id="topbar"></div>
+
+  <main class="page">
+    <div class="panel">
+      <h1 class="page-title">Справочник упражнений</h1>
+
+      <div class="filters">
+        <div class="chip-row" id="muscleFilters"></div>
+        <div class="chip-row">
+          <span id="attrFilters" class="chip-row" style="gap:12px;"></span>
+          <span class="filters__sep"></span>
+          <select class="select" id="equipFilter"><option value="">Снаряды</option></select>
+        </div>
+      </div>
+
+      <div class="ex-grid" id="grid"></div>
+
+      <p class="center" style="margin-top:28px;"><a href="#">Ещё упражнения</a></p>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script src="exercises-data.js"></script>
+  <script src="illustrations.js"></script>
+  <script>
+    const data = window.EXERCISES;
+    const state = { muscles: new Set(), attributes: new Set(), equipment: "" };
+
+    // уникальные значения фильтров — прямо из данных
+    const uniq = key => [...new Set(data.flatMap(e => e[key]))];
+    const MUSCLES = uniq("muscles");
+    const ATTRS   = uniq("attributes");
+    const EQUIP   = [...new Set(data.map(e => e.equipment))];
+
+    // дамбелл-плейсхолдер вместо анатомических картинок (заменяется на e.image)
+    const placeholder = FU_ICONS.dumbbell;
+
+    function renderFilters() {
+      document.getElementById("muscleFilters").innerHTML = MUSCLES.map(m =>
+        `<button class="chip chip--dark" data-muscle="${m}">${m}</button>`).join("");
+      document.getElementById("attrFilters").innerHTML = ATTRS.map(a =>
+        `<button class="chip chip--dark" data-attr="${a}">${a}</button>`).join("");
+      document.getElementById("equipFilter").innerHTML =
+        `<option value="">Снаряды</option>` + EQUIP.map(e => `<option>${e}</option>`).join("");
+
+      document.querySelectorAll("[data-muscle]").forEach(b =>
+        b.onclick = () => toggle(state.muscles, b.dataset.muscle, b));
+      document.querySelectorAll("[data-attr]").forEach(b =>
+        b.onclick = () => toggle(state.attributes, b.dataset.attr, b));
+      document.getElementById("equipFilter").onchange = e => {
+        state.equipment = e.target.value; render();
+      };
+    }
+
+    function toggle(set, val, el) {
+      set.has(val) ? set.delete(val) : set.add(val);
+      el.classList.toggle("is-active");
+      render();
+    }
+
+    // ЛОГИКА ФИЛЬТРА: OR внутри группы, AND между группами
+    function matches(e) {
+      const m = state.muscles.size === 0 || e.muscles.some(x => state.muscles.has(x));
+      const a = state.attributes.size === 0 || e.attributes.some(x => state.attributes.has(x));
+      const q = !state.equipment || e.equipment === state.equipment;
+      return m && a && q;
+    }
+
+    function card(e) {
+      const tags = [
+        ...e.muscles.map(m => `<span class="chip chip--static" style="padding:6px 14px;font-size:14px;">${m}</span>`),
+        ...e.attributes.map(a => `<span class="chip chip--accent chip--static" style="padding:6px 14px;font-size:14px;">${a}</span>`),
+      ].join("");
+      return `<article class="card ex-card" onclick="location.href='exercise.html?id=${e.id}'">
+          <div class="ex-card__head">
+            <div class="ex-card__title">${e.name}</div>
+            <div class="ex-card__equip">${e.equipment}</div>
+          </div>
+          <div class="ex-illustration" data-ex-id="${e.id}">${window.exIllustration(e)}</div>
+          <div class="chip-row">${tags}</div>
+        </article>`;
+    }
+
+    function render() {
+      const list = data.filter(matches);
+      const grid = document.getElementById("grid");
+      grid.innerHTML = list.length
+        ? list.map(card).join("")
+        : `<p class="muted">Ничего не найдено под выбранные фильтры.</p>`;
+      // подставить реальные картинки из папки images/, если они есть
+      grid.querySelectorAll(".ex-illustration[data-ex-id]").forEach(el => {
+        window.loadExImage(el.dataset.exId, url => {
+          el.classList.add("ex-illustration--photo");
+          el.innerHTML = `<img src="${url}" alt="">`;
+        });
+      });
+    }
+
+    renderFilters();
+    render();
+  </script>
+</body>
+</html>

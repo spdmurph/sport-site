@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitnessUp — Анкета спортсмена</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="survey">
+  <div id="topbar"></div>
+
+  <main class="page">
+    <div class="panel">
+      <h1 class="page-title">Анкета спортсмена</h1>
+
+      <!-- базовые поля -->
+      <div class="survey-row">
+        <span class="survey-row__label">Укажите ваш пол</span>
+        <button class="gender-opt" data-gender="male" title="Мужской">♂</button>
+        <button class="gender-opt" data-gender="female" title="Женский">♀</button>
+      </div>
+
+      <div class="survey-row">
+        <span class="survey-row__label">Укажите ваш год рождения</span>
+        <input class="input" id="birth" type="date" max="2025-12-31" style="width:200px;">
+      </div>
+
+      <div class="survey-row">
+        <span class="survey-row__label">Какой у вас рост?</span>
+        <input class="input" id="height" type="text" inputmode="numeric" placeholder="—" style="width:80px;text-align:center;">
+        <span>см</span>
+      </div>
+
+      <div class="survey-row">
+        <span class="survey-row__label">Какой у вас сейчас вес?</span>
+        <input class="input" id="weight" type="text" inputmode="numeric" placeholder="—" style="width:80px;text-align:center;">
+        <span>кг</span>
+      </div>
+
+      <!-- ИМТ -->
+      <div style="margin:18px 0 8px;">
+        <div class="row"><span style="font-weight:800;">ИМТ</span><span id="bmiValue" style="font-weight:800;font-size:20px;">—</span></div>
+        <div class="bmi-bar bmi-bar--empty" id="bmiBar"></div>
+        <p class="muted" id="bmiDesc" style="max-width:640px;">Заполните рост и вес, чтобы рассчитать индекс массы тела.</p>
+      </div>
+
+      <!-- вопросы (рендерятся скриптом) -->
+      <div id="questions"></div>
+
+      <!-- кнопка с выпадающим меню (общий механизм из app.js) -->
+      <div class="between" style="margin-top:40px;">
+        <span></span>
+        <div class="dropdown" data-plan-dropdown>
+          <button class="btn btn--primary" data-plan-toggle>Составить план тренировок ▾</button>
+          <div class="dropdown__menu">
+            <button class="dropdown__item" id="generatePlanBtn">Домашние тренировки</button>
+            <button class="dropdown__item dropdown__item--disabled" disabled>Тренировки в спорт-зале</button>
+            <button class="dropdown__item dropdown__item--disabled" disabled>Тренировки для ГТО</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="exercises-data.js"></script>
+  <script src="illustrations.js"></script>
+  <script src="program-generator.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const tick = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 13 4 4L19 7"/></svg>`;
+
+    // ---- вопросы анкеты (легко править) ----
+    const QUESTIONS = [
+      { type:'single', title:'Выберите цель занятий',
+        opts:['Избавиться от лишнего веса','Быть в тонусе','Набрать мышечную массу'] },
+      { type:'single', title:'Какая сейчас у вас фигура?',
+        opts:['Худощавая, без мускулатуры','Стройная, но без тонуса','Нормальная, но есть что убрать','Заметный лишний вес'] },
+      { type:'check', title:'Какие зоны хотите подтянуть в первую очередь?',
+        opts:['Живот и бока','Ноги','Руки','Спина и корпус'] },
+      { type:'single', title:'Занимаетесь ли вы чем-то регулярно?',
+        opts:['Нет, давно не занимаюсь','Иногда хожу пешком или делаю зарядку','Занимаюсь разными активностями, но без системы','Регулярно занимаюсь спортом'] },
+      { type:'check', title:'Какие упражнения вам нравятся?', custom:true,
+        opts:['Силовые тренировки','Йога и растяжки','Прогулки или пробежки','Плаванье','Велосипед','Единоборства','Лыжи'] },
+      { type:'single', title:'Сколько времени в день вы проводите на ногах?',
+        opts:['Почти все время сижу','Двигаюсь пару часов в день','Почти все время в движении','Зависит от обстоятельств'] },
+      { type:'single', title:'Сколько времени в день вы готовы заниматься спортом?',
+        opts:['20-30 минут','45 минут','1 час','Больше часа'] },
+      { type:'single', title:'Как вы себя чувствуете в течение дня?',
+        opts:['Обычно чувствую слабость','В целом нормально','Устаю к вечеру'] },
+      { type:'single', title:'Сколько часов вы обычно спите?', round:true,
+        opts:['менее 5','6','7','8','9 и более'] },
+      { type:'single', title:'Сколько воды вы пьете за день?',
+        opts:['1-2 стакана','3-5 стаканов','6 и больше','Только кофе или чай'] },
+      { type:'single', title:'Как вы питаетесь?',
+        opts:['Иногда пропускаю приемы пищи','Ни в чем себе не отказываю','Соблюдаю диету'] },
+    ];
+
+    document.getElementById('questions').innerHTML = QUESTIONS.map((q, gi) => {
+      let controls;
+      if (q.type === 'check') {
+        controls = `<div class="check-group">` + q.opts.map((o, i) =>
+          `<label class="check"><input type="checkbox" name="q${gi}" value="${o}">
+             <span class="check__box">${tick}</span>${o}</label>`).join('') + `</div>`;
+        if (q.custom) controls += `<input class="input" placeholder="Свой вариант" style="margin-top:14px;max-width:380px;">`;
+      } else {
+        const cls = q.round ? 'opt opt--round' : 'opt';
+        controls = `<div class="opt-group" data-single>` + q.opts.map(o =>
+          `<button class="${cls}" data-opt>${o}</button>`).join('') + `</div>`;
+      }
+      return `<div class="q-group"><div class="q-group__title">${q.title}</div>${controls}</div>`;
+    }).join('');
+
+    // одиночный выбор: клик выделяет один (повторный клик снимает)
+    document.querySelectorAll('.opt-group[data-single]').forEach(group =>
+      group.addEventListener('click', e => {
+        const btn = e.target.closest('[data-opt]');
+        if (!btn) return;
+        const wasActive = btn.classList.contains('is-active');
+        group.querySelectorAll('[data-opt]').forEach(b => b.classList.remove('is-active'));
+        if (!wasActive) btn.classList.add('is-active');
+      }));
+
+    // ---- пол ----
+    let gender = null; // null | 'male' | 'female'
+    document.querySelectorAll('.gender-opt').forEach(b =>
+      b.addEventListener('click', () => {
+        const was = b.classList.contains('is-active');
+        document.querySelectorAll('.gender-opt').forEach(x => x.classList.remove('is-active'));
+        if (!was) { b.classList.add('is-active'); gender = b.dataset.gender; }
+        else gender = null;
+        computeBMI();
+      }));
+
+    // ---- расчёт ИМТ ----
+    const height = document.getElementById('height');
+    const weight = document.getElementById('weight');
+    const bmiValue = document.getElementById('bmiValue');
+    const bmiBar = document.getElementById('bmiBar');
+    const bmiDesc = document.getElementById('bmiDesc');
+
+    function genderWord() { return gender === 'female' ? 'женщин' : gender === 'male' ? 'мужчин' : null; }
+
+    function category(bmi) {
+      const who = genderWord();
+      const norm = who ? `Норма для ${who} — ИМТ от 18,5 до 24,9.` : 'Норма — ИМТ от 18,5 до 24,9.';
+      if (bmi < 18.5) return { mod: 'low',
+        desc: `Индекс массы тела ниже нормы. ${norm} Стоит обратить внимание на сбалансированное питание; при сомнениях имеет смысл проконсультироваться со специалистом.` };
+      if (bmi < 25)   return { mod: 'normal',
+        desc: `Индекс массы тела в норме. ${norm} Можно сосредоточиться на тонусе мышц и выносливости.` };
+      if (bmi < 30)   return { mod: 'high',
+        desc: `Индекс массы тела немного выше нормы. ${norm} Помогут регулярная активность и внимание к режиму.` };
+      return { mod: 'over',
+        desc: `Индекс массы тела выше нормы. ${norm} Имеет смысл проконсультироваться со специалистом и двигаться к цели постепенно.` };
+    }
+
+    function computeBMI() {
+      const h = parseFloat(String(height.value).replace(',', '.'));
+      const w = parseFloat(String(weight.value).replace(',', '.'));
+      bmiBar.className = 'bmi-bar';
+      if (!h || !w || h < 50 || h > 250) {
+        bmiValue.textContent = '—';
+        bmiBar.classList.add('bmi-bar--empty');
+        bmiDesc.textContent = 'Заполните рост и вес, чтобы рассчитать индекс массы тела.';
+        return;
+      }
+      const m = h / 100;
+      const bmi = w / (m * m);
+      const c = category(bmi);
+      bmiValue.textContent = bmi.toFixed(1).replace('.', ',');
+      bmiBar.classList.add('bmi-bar--' + c.mod);
+      bmiDesc.textContent = c.desc;
+    }
+    [height, weight].forEach(el => {
+      el.addEventListener('input', () => { el.value = el.value.replace(/[^\d]/g, ''); computeBMI(); });
+    });
+
+    /* ================================================================
+       Сбор анкеты в профиль и генерация программы
+       ================================================================ */
+    function getAge(birthDateStr) {
+      if (!birthDateStr) return 30; // дефолт, если не указано
+      const birth = new Date(birthDateStr);
+      const today = new Date();
+      let age = today.getFullYear() - birth.getFullYear();
+      const m = today.getMonth() - birth.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+      return age;
+    }
+
+    function collectProfile() {
+      // ---- читаем ответы на вопросы анкеты по индексам QUESTIONS ----
+      const qGroups = document.querySelectorAll('.q-group');
+
+      function singleAnswer(index) {
+        const group = qGroups[index].querySelector('.opt-group[data-single]');
+        const active = group.querySelector('.is-active');
+        return active ? active.textContent.trim() : null;
+      }
+
+      function checkAnswers(index) {
+        const group = qGroups[index];
+        return [...group.querySelectorAll('input[type="checkbox"]:checked')].map(cb => cb.value);
+      }
+
+      const profile = {
+        gender: gender,                          // 'male' | 'female' | null
+        age: getAge(height && document.getElementById('birth').value),
+        height: height.value,
+        weight: weight.value,
+
+        goal: singleAnswer(0),                   // Избавиться от лишнего веса / Быть в тонусе / Набрать мышечную массу
+        bodyType: singleAnswer(1),
+        focusAreas: checkAnswers(2),              // массив: Живот и бока / Ноги / Руки / Спина и корпус
+        activity: singleAnswer(3),                // → определяет уровень подготовки
+        preferredActivities: checkAnswers(4),
+        timeOnFeet: singleAnswer(5),              // → коэффициент активности для калорий
+        timePerDay: singleAnswer(6),              // → корректировка кол-ва упражнений
+        feeling: singleAnswer(7),
+        sleepHours: singleAnswer(8),
+        waterIntake: singleAnswer(9),
+        eatingHabits: singleAnswer(10),
+      };
+
+      return profile;
+    }
+
+    function validateProfile(profile) {
+      const missing = [];
+      if (!profile.gender) missing.push('пол');
+      if (!document.getElementById('birth').value) missing.push('дату рождения');
+      if (!profile.height) missing.push('рост');
+      if (!profile.weight) missing.push('вес');
+      if (!profile.goal) missing.push('цель занятий');
+      if (!profile.activity) missing.push('регулярность занятий спортом');
+      if (!profile.timeOnFeet) missing.push('время на ногах');
+      if (!profile.timePerDay) missing.push('время на спорт');
+      return missing;
+    }
+
+    document.getElementById('generatePlanBtn').addEventListener('click', () => {
+      const profile = collectProfile();
+      const missing = validateProfile(profile);
+
+      if (missing.length) {
+        alert('Пожалуйста, заполните: ' + missing.join(', '));
+        return;
+      }
+
+      const program = window.generateProgram(profile);
+
+      sessionStorage.setItem('fu_profile', JSON.stringify(profile));
+      sessionStorage.setItem('fu_program', JSON.stringify(program));
+
+      location.href = 'plan-result.html';
+    });
+  </script>
+</body>
+</html>

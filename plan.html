@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitnessUp — План тренировок</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* ---- дополнительные стили для плана ---- */
+    .week-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .week-nav__label {
+      font-weight: 600;
+      font-size: 15px;
+      min-width: 200px;
+      text-align: center;
+    }
+    .week-nav__btn {
+      background: none;
+      border: 1.5px solid var(--border, #e5e7eb);
+      border-radius: 8px;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      color: var(--fg, #111);
+      transition: background 0.15s;
+    }
+    .week-nav__btn:hover { background: var(--surface2, #f3f4f6); }
+    .week-nav__btn:disabled { opacity: 0.35; cursor: default; }
+
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 680px) {
+      .week-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .day-cell {
+      border-radius: 14px;
+      border: 1.5px solid var(--border, #e5e7eb);
+      background: var(--surface, #fff);
+      padding: 14px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 180px;
+    }
+    .day-cell.is-today { border-color: var(--accent, #7c3aed); box-shadow: 0 0 0 2px rgba(124,58,237,.15); }
+    .day-cell.is-past { opacity: 0.72; }
+
+    .day-cell__header {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 4px;
+    }
+    .day-cell__wd {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted, #6b7280);
+    }
+    .day-cell__date {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fg, #111);
+    }
+    .day-cell.is-today .day-cell__wd { color: var(--accent, #7c3aed); }
+    .day-cell.is-today .day-cell__date { color: var(--accent, #7c3aed); }
+
+    /* тренировочный день */
+    .day-cell__exlist {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .day-cell__ex {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--fg, #111);
+    }
+    .day-cell__ex a {
+      color: inherit;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(124,58,237,.25);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .day-cell__ex a:hover {
+      color: var(--accent, #7c3aed);
+      border-bottom-color: var(--accent, #7c3aed);
+    }
+    .day-cell__meta {
+      font-size: 11px;
+      color: var(--muted, #6b7280);
+    }
+
+    /* день отдыха */
+    .day-cell.rest-cell {
+      align-items: center;
+      justify-content: flex-start;
+    }
+    .day-cell.rest-cell .rest-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 0;
+    }
+    .rest-img {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      opacity: 0.7;
+    }
+    .rest-svg {
+      width: 64px;
+      height: 64px;
+    }
+    .rest-label {
+      font-size: 12px;
+      color: var(--muted, #6b7280);
+      text-align: center;
+    }
+
+    /* статус-пилюля внутри ячейки */
+    .day-cell__status {
+      margin-top: auto;
+    }
+    .day-cell__actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: auto;
+    }
+
+    /* детальная карточка (раскрывается ниже) */
+    .workout-detail {
+      margin-top: 8px;
+    }
+    .workout-detail__title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 640px) { .detail-grid { grid-template-columns: 1fr; } }
+
+    .ex-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 12px;
+      background: var(--surface2, #f9fafb);
+      border-radius: 10px;
+    }
+    .ex-row__name {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .ex-row__name a {
+      color: inherit;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(124,58,237,.25);
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .ex-row__name a:hover { color: var(--accent, #7c3aed); border-bottom-color: var(--accent, #7c3aed); }
+    .ex-row__params { font-size: 12px; color: var(--muted, #6b7280); }
+
+    /* питание */
+    .nutrition-card {
+      background: var(--surface2, #f9fafb);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-top: 20px;
+    }
+    .nutrition-card__title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .nutrition-row {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .nutrition-item {
+      font-size: 13px;
+    }
+    .nutrition-item span {
+      font-weight: 600;
+    }
+
+    /* round buttons (из старого plan.html) */
+    .plan-actions { display:flex; gap:12px; justify-content:flex-end; }
+    .round-btn {
+      width:36px; height:36px; border-radius:50%; border:none; cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+      flex-shrink:0;
+    }
+    .round-btn svg { width:18px; height:18px; }
+    .round-btn--cancel { background:#fee2e2; color:#dc2626; }
+    .round-btn--cancel:hover { background:#fecaca; }
+    .round-btn--confirm { background:#dcfce7; color:#16a34a; }
+    .round-btn--confirm:hover { background:#bbf7d0; }
+
+    .plan-status-row { display:flex; }
+    .status {
+      display:inline-flex; align-items:center; gap:5px;
+      font-size:12px; font-weight:600; padding:4px 10px;
+      border-radius:20px;
+    }
+    .status--done    { background:#dcfce7; color:#15803d; }
+    .status--partial { background:#fef9c3; color:#a16207; }
+    .status--missed  { background:#fee2e2; color:#dc2626; }
+
+    /* «нет программы» */
+    .no-program { text-align: center; padding: 40px 0; }
+    .no-program p { color: var(--muted, #6b7280); margin-bottom: 16px; }
+  </style>
+</head>
+<body data-page="plan">
+  <div id="topbar"></div>
+
+  <main class="page">
+    <div class="panel">
+      <h1 class="page-title center">План тренировок</h1>
+
+      <div id="planRoot"></div>
+    </div>
+  </main>
+
+  <!-- Модальное окно подтверждения тренировки -->
+  <div class="modal-overlay" id="confirmModal">
+    <div class="modal">
+      <button class="modal__close" id="confirmClose" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <h2>Подтверждение тренировки</h2>
+      <div class="modal__body" id="confirmRows"></div>
+      <div class="modal__footer">
+        <button class="btn btn--primary" id="saveResults">Сохранить результаты</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="exercises-data.js"></script>
+  <script src="illustrations.js"></script>
+  <script src="app.js"></script>
+  <script>
+  (function () {
+
+    /* =====================================================================
+       Данные: программа из sessionStorage или дефолтная
+       ===================================================================== */
+    const program = JSON.parse(sessionStorage.getItem('fu_program') || 'null');
+    const root    = document.getElementById('planRoot');
+
+    if (!program) {
+      root.innerHTML = `<div class="no-program">
+        <p>Программа тренировок ещё не создана.</p>
+        <a class="btn btn--primary" href="survey.html">Заполнить анкету</a>
+      </div>`;
+      return;
+    }
+
+    /* =====================================================================
+       Состояние: статусы тренировок по дате (YYYY-MM-DD → 'done'|'partial'|'missed')
+       Сохраняем в sessionStorage, чтобы не терять при переходах
+       ===================================================================== */
+    const STORAGE_KEY = 'fu_workout_statuses';
+    let statuses = {};
+    try { statuses = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}'); } catch(e) {}
+    function saveStatuses() { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(statuses)); }
+
+    /* =====================================================================
+       Константы
+       ===================================================================== */
+    const STATUS_META = {
+      done:    { label: 'Выполнено',          cls: 'status--done' },
+      partial: { label: 'Выполнено частично', cls: 'status--partial' },
+      missed:  { label: 'Пропущено',          cls: 'status--missed' },
+    };
+    const WD_FULL  = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+    const WD_SHORT = ['ВС','ПН','ВТ','СР','ЧТ','ПТ','СБ'];
+    const MONTHS   = ['января','февраля','марта','апреля','мая','июня',
+                       'июля','августа','сентября','октября','ноября','декабря'];
+
+    /* =====================================================================
+       Утилиты дат
+       ===================================================================== */
+    function dateKey(d) {
+      // YYYY-MM-DD — уникальный ключ дня
+      return d.getFullYear() + '-' +
+             String(d.getMonth()+1).padStart(2,'0') + '-' +
+             String(d.getDate()).padStart(2,'0');
+    }
+    function addDays(d, n) {
+      const r = new Date(d); r.setDate(r.getDate() + n); return r;
+    }
+    // Понедельник недели, содержащей дату d
+    function weekStart(d) {
+      const r = new Date(d);
+      const diff = (r.getDay() + 6) % 7; // 0=ПН … 6=ВС
+      r.setDate(r.getDate() - diff);
+      r.setHours(0,0,0,0);
+      return r;
+    }
+
+    /* =====================================================================
+       Программа: план на конкретную дату
+       daysPerWeek тренировочных дней равномерно по дням недели,
+       остальные — отдых. Нумерация тренировки = (weekOffset * daysPerWeek + тренировочный_индекс_в_неделе) % days.length
+       ===================================================================== */
+    const daysPerWeek = program.daysPerWeek || 3;
+    const totalDays   = program.days.length;
+
+    // Расставляем тренировочные дни недели равномерно (пн,ср,пт для 3; пн,вт,чт,сб для 4; и т.д.)
+    function trainingWeekdays(n) {
+      const slots = [0,1,2,3,4,5,6]; // 0=ПН
+      if (n >= 7) return slots;
+      const step = 7 / n;
+      const result = [];
+      for (let i = 0; i < n; i++) result.push(Math.round(i * step) % 7);
+      return result;
+    }
+    const TRAINING_WDS = trainingWeekdays(daysPerWeek); // массив [0..6] (0=ПН)
+
+    function localWeekday(d) {
+      // 0=ПН … 6=ВС (изо-европейский)
+      return (d.getDay() + 6) % 7;
+    }
+
+    function getTrainingIndex(date, weekOffset) {
+      // индекс тренировочного упражнения для данной даты
+      const wd = localWeekday(date);
+      const posInWeek = TRAINING_WDS.indexOf(wd);
+      if (posInWeek === -1) return null; // день отдыха
+      const absIndex = weekOffset * daysPerWeek + posInWeek;
+      return absIndex % totalDays;
+    }
+
+    /* =====================================================================
+       Иллюстрация дня отдыха
+       ===================================================================== */
+    const REST_SVG = `<svg class="rest-svg" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="40" cy="40" r="36" fill="#efe9fb"/>
+      <!-- кресло / диван -->
+      <rect x="16" y="44" width="48" height="16" rx="8" fill="#c4b5fd"/>
+      <rect x="12" y="36" width="10" height="20" rx="5" fill="#a78bfa"/>
+      <rect x="58" y="36" width="10" height="20" rx="5" fill="#a78bfa"/>
+      <!-- человечек лежит -->
+      <circle cx="50" cy="30" r="7" fill="#7c3aed"/>
+      <path d="M43 37 Q30 40 20 42" stroke="#7c3aed" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M43 40 Q48 50 48 54" stroke="#7c3aed" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M43 40 Q36 46 38 54" stroke="#7c3aed" stroke-width="3.5" stroke-linecap="round"/>
+      <!-- zzz -->
+      <text x="54" y="20" font-size="10" fill="#a78bfa" font-family="sans-serif" font-weight="700">z</text>
+      <text x="60" y="14" font-size="8" fill="#c4b5fd" font-family="sans-serif" font-weight="700">z</text>
+      <text x="65" y="10" font-size="6" fill="#ddd6fe" font-family="sans-serif" font-weight="700">z</text>
+    </svg>`;
+
+    /* =====================================================================
+       HTML упражнения со ссылкой
+       ===================================================================== */
+    function exLink(ex) {
+      return `<a href="exercise.html?id=${encodeURIComponent(ex.id)}" title="${ex.name}">${ex.name}</a>`;
+    }
+
+    /* =====================================================================
+       SVG иконки
+       ===================================================================== */
+    const CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 13 4 4L19 7"/></svg>`;
+    const CROSS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+
+    /* =====================================================================
+       Состояние недели
+       ===================================================================== */
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    let currentWeekStart = weekStart(today);
+    let currentWeekOffset = 0; // относительно сегодняшней недели
+
+    /* =====================================================================
+       Рендер одной ячейки дня
+       ===================================================================== */
+    function renderDayCell(date, weekOffset) {
+      const key   = dateKey(date);
+      const wd    = localWeekday(date);
+      const isToday  = key === dateKey(today);
+      const isPast   = date < today;
+      const isFuture = date > today;
+
+      const trainingIdx = getTrainingIndex(date, weekOffset);
+      const isRest = trainingIdx === null;
+      const status = statuses[key] || null;
+
+      let cls = 'day-cell';
+      if (isToday)  cls += ' is-today';
+      if (isPast)   cls += ' is-past';
+      if (isRest)   cls += ' rest-cell';
+
+      const dateStr = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+
+      let bodyHTML = '';
+
+      if (isRest) {
+        bodyHTML = `
+          <div class="day-cell__header">
+            <span class="day-cell__wd">${WD_SHORT[date.getDay()]}</span>
+            <span class="day-cell__date">${dateStr}</span>
+          </div>
+          <div class="rest-body">
+            ${REST_SVG}
+            <span class="rest-label">Нет тренировки</span>
+          </div>`;
+      } else {
+        const day = program.days[trainingIdx];
+        const exLines = day.exercises.slice(0, 5).map(ex =>
+          `<div class="day-cell__ex">${exLink(ex)}</div>`
+        ).join('');
+        const more = day.exercises.length > 5
+          ? `<div class="day-cell__meta">+${day.exercises.length - 5} ещё</div>` : '';
+
+        // Кнопки или статус
+        let footer = '';
+        if (isToday) {
+          if (status) {
+            footer = `<div class="day-cell__status" id="footer_${key}"><div class="plan-status-row"><span class="status ${STATUS_META[status].cls}">${STATUS_META[status].label}</span></div></div>`;
+          } else {
+            footer = `<div class="day-cell__actions" id="footer_${key}">
+              <button class="round-btn round-btn--cancel" title="Пропустить" onclick="markDay('${key}','missed')">${CROSS}</button>
+              <button class="round-btn round-btn--confirm" title="Подтвердить" onclick="openConfirm('${key}',${trainingIdx})">${CHECK}</button>
+            </div>`;
+          }
+        } else if (isPast && status) {
+          footer = `<div class="day-cell__status"><div class="plan-status-row"><span class="status ${STATUS_META[status].cls}">${STATUS_META[status].label}</span></div></div>`;
+        } else if (isPast && !status) {
+          // прошедший день без отметки — пропущен
+          footer = `<div class="day-cell__status"><div class="plan-status-row"><span class="status status--missed">Пропущено</span></div></div>`;
+        }
+
+        bodyHTML = `
+          <div class="day-cell__header">
+            <span class="day-cell__wd">${WD_SHORT[date.getDay()]}</span>
+            <span class="day-cell__date">${dateStr}</span>
+          </div>
+          <div class="day-cell__exlist">${exLines}${more}</div>
+          ${footer}`;
+      }
+
+      return `<div class="${cls}" data-key="${key}">${bodyHTML}</div>`;
+    }
+
+    /* =====================================================================
+       Рендер недели
+       ===================================================================== */
+    function renderWeek() {
+      const ws = currentWeekStart;
+      const cells = [];
+      for (let i = 0; i < 7; i++) {
+        cells.push(renderDayCell(addDays(ws, i), currentWeekOffset));
+      }
+
+      // Заголовок недели
+      const wEnd = addDays(ws, 6);
+      const weekLabel = ws.getMonth() === wEnd.getMonth()
+        ? `${ws.getDate()}–${wEnd.getDate()} ${MONTHS[wEnd.getMonth()]} ${wEnd.getFullYear()}`
+        : `${ws.getDate()} ${MONTHS[ws.getMonth()]} – ${wEnd.getDate()} ${MONTHS[wEnd.getMonth()]} ${wEnd.getFullYear()}`;
+
+      const prevDisabled = currentWeekOffset <= -52 ? 'disabled' : '';
+      const nextDisabled = currentWeekOffset >= 52  ? 'disabled' : '';
+
+      // Блок питания
+      const n = program.nutrition;
+      const nutritionHTML = `
+        <div class="nutrition-card">
+          <div class="nutrition-card__title">Питание на неделю</div>
+          <div class="nutrition-row">
+            <div class="nutrition-item">Калории: <span>${n.calories} ккал/день</span></div>
+            <div class="nutrition-item">Белки: <span>${n.protein} г</span></div>
+            <div class="nutrition-item">Жиры: <span>${n.fat} г</span></div>
+            <div class="nutrition-item">Углеводы: <span>${n.carbs} г</span></div>
+            <div class="nutrition-item">Вода: <span>${n.waterLiters} л/день</span></div>
+          </div>
+        </div>`;
+
+      root.innerHTML = `
+        <div class="week-nav">
+          <button class="week-nav__btn" id="prevWeek" ${prevDisabled}>&#8592;</button>
+          <span class="week-nav__label">${weekLabel}</span>
+          <button class="week-nav__btn" id="nextWeek" ${nextDisabled}>&#8594;</button>
+        </div>
+        <div class="week-grid" id="weekGrid">
+          ${cells.join('')}
+        </div>
+        ${nutritionHTML}`;
+
+      document.getElementById('prevWeek').addEventListener('click', () => {
+        currentWeekStart = addDays(currentWeekStart, -7);
+        currentWeekOffset--;
+        renderWeek();
+      });
+      document.getElementById('nextWeek').addEventListener('click', () => {
+        currentWeekStart = addDays(currentWeekStart, 7);
+        currentWeekOffset++;
+        renderWeek();
+      });
+    }
+
+    /* =====================================================================
+       Модалка подтверждения
+       ===================================================================== */
+    const modal     = document.getElementById('confirmModal');
+    let confirmKey  = null;
+    let confirmExercises = [];
+
+    function tokenizeValue(value) {
+      return value.split(/(\d+)/).map(part => {
+        if (part === '') return '';
+        if (/^\d+$/.test(part))
+          return `<input class="num-input" type="text" inputmode="numeric" value="${part}" data-orig="${part}">`;
+        return `<span class="confirm-word">${part.replace(/×/g,'<span class="mult">×</span>')}</span>`;
+      }).join('');
+    }
+
+    window.openConfirm = function(key, trainingIdx) {
+      confirmKey = key;
+      const day = program.days[trainingIdx];
+      confirmExercises = day.exercises;
+      document.getElementById('confirmRows').innerHTML = day.exercises.map(ex =>
+        `<div class="confirm-row">
+           <span class="confirm-row__label"><span>${ex.name}</span><span class="dots"></span></span>
+           <span class="confirm-row__fields">${tokenizeValue(ex.sets + ' × ' + ex.reps)}</span>
+         </div>`
+      ).join('');
+      modal.classList.add('is-open');
+    };
+
+    function closeConfirm() { modal.classList.remove('is-open'); }
+
+    function saveResults() {
+      const inputs = [...modal.querySelectorAll('.num-input')];
+      const changed = inputs.some(i => i.value.trim() !== i.dataset.orig);
+      markDay(confirmKey, changed ? 'partial' : 'done');
+      closeConfirm();
+    }
+
+    window.markDay = function(key, status) {
+      statuses[key] = status;
+      saveStatuses();
+      // Обновить только footer нужной ячейки если это сегодня
+      const footer = document.getElementById('footer_' + key);
+      if (footer) {
+        const s = STATUS_META[status];
+        footer.outerHTML = `<div class="day-cell__status" id="footer_${key}"><div class="plan-status-row"><span class="status ${s.cls}">${s.label}</span></div></div>`;
+      }
+    };
+
+    document.getElementById('confirmRows').addEventListener('input', e => {
+      if (!e.target.classList.contains('num-input')) return;
+      e.target.value = e.target.value.replace(/\D/g, '');
+      e.target.classList.toggle('is-changed', e.target.value.trim() !== e.target.dataset.orig);
+    });
+    document.getElementById('saveResults').addEventListener('click', saveResults);
+    document.getElementById('confirmClose').addEventListener('click', closeConfirm);
+    modal.addEventListener('click', e => { if (e.target === modal) closeConfirm(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeConfirm(); });
+
+    /* =====================================================================
+       Запуск
+       ===================================================================== */
+    renderWeek();
+
+  })();
+  </script>
+</body>
+</html>

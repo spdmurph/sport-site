@@ -1,0 +1,78 @@
+FitnessUp — картинки упражнений
+================================
+
+Как пользоваться:
+  • Положите сюда картинку упражнения с именем = id упражнения.
+  • Поддерживаются расширения: .jpg, .jpeg, .png, .webp
+  • Пример: images/planka.jpg  → появится в карточке «Планка».
+  • Заменили файл в папке → картинка обновится на странице (обновите вкладку).
+  • Если файла нет, рисуется автоматическая SVG-иллюстрация.
+
+Всего упражнений: 64
+
+Имя файла (id)            →  Упражнение
+--------------------------------------------------------
+prisedaniya               →  Приседания
+vypady-vpered             →  Выпады вперёд
+yagodichnyj-most          →  Ягодичный мост
+otzhimaniya               →  Отжимания
+otzhimaniya-uzkim-hvatom  →  Отжимания узким хватом
+planka                    →  Планка
+skruchivaniya             →  Скручивания
+podem-nog-lezha           →  Подъём ног лёжа
+supermen                  →  «Супермен»
+tyaga-gantelej-v-naklone  →  Тяга гантелей в наклоне
+zhim-gantelej-vverh       →  Жим гантелей вверх
+skakalka                  →  Скакалка
+pryzhki-na-meste          →  Прыжки на месте
+mahi-nogoj-nazad          →  Махи ногой назад
+russkij-tvist-s-myachom   →  Русский твист с мячом
+planka-na-boku            →  Планка на боку
+bokovye-vypady            →  Боковые выпады
+podem-na-noski            →  Подъём на носки
+prisedaniya-sumo          →  Приседания сумо
+mahi-giri-dvumya-rukami   →  Махи гири двумя руками
+otzhimaniya-s-kolen       →  Отжимания с колен
+skruchivaniya-s-podnyatymi-nogami→  Скручивания с поднятыми ногами
+lodochka                  →  Лодочка
+rumynskaya-tyaga-s-gantelyami→  Румынская тяга с гантелями
+vypady-nazad-s-gantelyami →  Выпады назад с гантелями
+planka-s-kasaniem-plech   →  Планка с касанием плеч
+skakalka-na-odnoj-noge    →  Скакалка на одной ноге
+russkij-tvist-bez-vesa    →  Русский твист без веса
+yagodichnyj-most-s-odnoj-nogoj→  Ягодичный мост с одной ногой
+zhim-gantelej-lezha-na-polu→  Жим гантелей лёжа на полу
+podem-gantelej-na-biceps  →  Подъём гантелей на бицепс
+fermerskaya-progulka      →  Фермерская прогулка
+plovec                    →  Пловец
+naklony-k-stopam          →  Наклоны к стопам
+rastyazhka-kvadricepsa-stoya→  Растяжка квадрицепса стоя
+ptichya-sobaka            →  Птичья собака
+skladka-sidya             →  Складка сидя
+vypady-nazad              →  Выпады назад
+zhim-gantelej-vverh-sidya →  Жим гантелей вверх сидя
+razvedenie-ruk-s-gantelyami-v-naklone→  Разведение рук с гантелями в наклоне
+skruchivaniya-na-boku     →  Скручивания на боку
+poluprised-u-steny        →  Полуприсед у стены
+skakalka-s-vysokim-podnimaniem-kolen→  Скакалка с высоким подниманием колен
+podem-taza-s-oporoj-na-stopy→  Подъём таза с опорой на стопы
+planka-s-podnyatiem-nogi  →  Планка с поднятием ноги
+rastyazhka-plechevogo-poyasa-u-steny→  Растяжка плечевого пояса у стены
+naklon-v-storonu-stoya    →  Наклон в сторону стоя
+russkij-tvist-s-gantelyu  →  Русский твист с гантелью
+podem-na-noski-na-odnoj-noge→  Подъём на носки на одной ноге
+plovec-s-pauzoj           →  Пловец с паузой
+razvedenie-nog-lezha      →  Разведение ног лёжа
+rastyazhka-yagodic-lezha  →  Растяжка ягодиц лёжа
+hodba-na-meste-s-vysokim-podnimaniem-kolen→  Ходьба на месте с высоким подниманием колен
+staticheskaya-lodochka    →  Статическая лодочка
+prisedaniya-s-pauzoj      →  Приседания с паузой
+molotkovye-sgibaniya-s-gantelyami→  Молотковые сгибания с гантелями
+otzhimaniya-s-uzkoj-postanovkoj-ruk-s-kolen→  Отжимания с узкой постановкой рук с колен
+povoroty-korpusa-stoya    →  Повороты корпуса стоя
+vypady-v-storonu-s-shagom →  Выпады в сторону с шагом
+svedenie-lopatok-stoya    →  Сведение лопаток стоя
+poza-rebenka              →  Поза ребёнка
+rastyazhka-ikr-u-steny    →  Растяжка икр у стены
+pryzhki-zvezdochka        →  Прыжки «звёздочка»
+podtyagivanie-kolen-k-grudi-lezha→  Подтягивание колен к груди лёжа

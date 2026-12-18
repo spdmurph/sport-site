@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitnessUp — Упражнение</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="exercises">
+  <div id="topbar"></div>
+
+  <main class="page">
+    <div class="panel" id="detail"></div>
+  </main>
+
+  <script src="app.js"></script>
+  <script src="exercises-data.js"></script>
+  <script src="illustrations.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get("id");
+    const e = window.EXERCISES.find(x => x.id === id) || window.EXERCISES[0];
+
+    const tags = [
+      ...e.muscles.map(m => `<span class="chip chip--static">${m}</span>`),
+      ...e.attributes.map(a => `<span class="chip chip--accent chip--static">${a}</span>`),
+    ].join("");
+
+    document.getElementById("detail").innerHTML = `
+      <a class="breadcrumb" href="exercises.html">Справочник упражнений</a>
+      <div class="ex-detail__title">
+        <button class="ex-detail__back" onclick="history.back()" aria-label="Назад">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        ${e.name}
+      </div>
+      <div class="chip-row" style="margin-bottom:24px;">${tags}</div>
+      <div class="ex-detail__media" id="exMedia" data-ex-id="${e.id}">${e.image ? `<img src="${e.image}" alt="${e.name}">` : window.exIllustration(e, {big:true})}</div>
+      <div class="card ex-detail__desc">${e.description}</div>
+    `;
+
+    // подставить реальную картинку из папки images/, если она есть
+    window.loadExImage(e.id, url => {
+      const media = document.getElementById("exMedia");
+      media.classList.add("ex-detail__media--photo");
+      media.innerHTML = `<img src="${url}" alt="${e.name}">`;
+    });
+  </script>
+</body>
+</html>

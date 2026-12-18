@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitnessUp — Вход</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="login">
+  <div class="login-wrap">
+    <div class="login-card">
+      <span class="topbar__logo">FitnessUp</span>
+      <p class="muted">Войдите, чтобы продолжить</p>
+
+      <div class="stack" style="--gap:16px;">
+        <div class="field">
+          <label for="email">Логин</label>
+          <input class="input" id="email" type="email" placeholder="sportman@ya.ru" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="pass">Пароль</label>
+          <input class="input" id="pass" type="password" placeholder="любой (демо)" autocomplete="current-password">
+        </div>
+        <div class="login-error" id="err"></div>
+        <button class="btn btn--primary btn--block" id="submit">Войти</button>
+      </div>
+
+      <p class="login-hint">Демо-доступ: <b>sportman@ya.ru</b> (пароль любой)</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    const go = () => {
+      const email = document.getElementById("email").value;
+      if (Auth.login(email)) location.href = "plan-result.html";
+      else document.getElementById("err").textContent = "Неизвестный логин. Используйте sportman@ya.ru";
+    };
+    document.getElementById("submit").addEventListener("click", go);
+    document.getElementById("pass").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+    document.getElementById("email").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  </script>
+</body>
+</html>
